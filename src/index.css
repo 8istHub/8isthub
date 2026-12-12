@@ -1,0 +1,66 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@100..900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --site-font: 'Inter';
+  --site-display-font: 'Archivo';
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    font-family: var(--site-font), system-ui, sans-serif;
+  }
+
+  body {
+    @apply bg-ink font-body text-white antialiased;
+    font-family: var(--site-font), system-ui, sans-serif;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--site-display-font), system-ui, sans-serif;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  ::selection {
+    @apply bg-accent text-ink;
+  }
+}
+
+@layer components {
+  /* Subtle square grid used behind heroes */
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .text-outline {
+    -webkit-text-stroke: 1px rgba(255, 255, 255, 0.35);
+    color: transparent;
+  }
+}
+
+/* Home hero: keep the 3D canvas transparent and responsive. */
+.hero-camera__visual canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+@media (max-width: 767px) {
+  .hero-camera {
+    min-height: auto;
+  }
+}

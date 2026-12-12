@@ -1,0 +1,16 @@
+export const BRAND_LOGOS = [
+  { id: 1, name: "Drishti", src: "/logos/drishti.webp" },
+  { id: 2, name: "Habitat", src: "/logos/habitat.webp" },
+  { id: 3, name: "Kreo", src: "/logos/Kreo.avif" },
+  { id: 4, name: "LIT School", src: "/logos/litschool.avif" },
+  { id: 5, name: "Newton School", src: "/logos/newtonschool.avif" },
+  { id: 6, name: "OPPO", src: "/logos/oppo.png" },
+  { id: 7, name: "Power Money", src: "/logos/power-money.webp" },
+  { id: 8, name: "Puma", src: "/logos/puma.png" },
+//   { id: 9, name: "Physics Wallah", src: "/logos/pw.webp" },
+  { id: 10, name: "realme", src: "/logos/realme.png" },
+  { id: 11, name: "Royal Enfield", src: "/logos/royal-enfield.png" },
+  { id: 12, name: "SHEIN", src: "/logos/shein.png" },
+  { id: 13, name: "The Sleep Company", src: "/logos/sleepcompany.avif" },
+  { id: 14, name: "Wispr Flow", src: "/logos/Wisprflow.svg" },
+];

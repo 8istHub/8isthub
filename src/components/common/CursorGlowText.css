@@ -1,0 +1,52 @@
+.cursor-glow-text {
+  --glow-x: 50%;
+  --glow-y: 50%;
+  --glow-color: #f47a42;
+  --glow-secondary: #a94326;
+  --outline-color: #292929;
+  --glow-intensity: 1;
+
+  position: relative;
+  display: inline-block;
+  color: transparent;
+  -webkit-text-stroke: 1.2px var(--outline-color);
+  isolation: isolate;
+  cursor: default;
+}
+
+.cursor-glow-text::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  background: radial-gradient(
+    ellipse 34% 90% at var(--glow-x) var(--glow-y),
+    var(--glow-color) 0%,
+    var(--glow-secondary) 38%,
+    transparent 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+}
+
+.cursor-glow-text:hover::after,
+.cursor-glow-text:focus-visible::after {
+  opacity: var(--glow-intensity);
+}
+
+@media (hover: none) {
+  .cursor-glow-text::after {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-glow-text::after {
+    transition: none;
+  }
+}
