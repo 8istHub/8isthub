@@ -116,11 +116,12 @@ export default function CreatorShowcase() {
       `}</style>
 
       <div className="mx-auto mb-14 max-w-4xl px-4 text-center">
-        <h2 className="text-4xl font-semibold tracking-tight md:text-6xl">
-          Straight from the Creators.
+        <h2 className="text-8xl font-semibold tracking-tight md:text-6xl">
+          What we've <span className = "text-[#E63922]">Build</span>
+          
         </h2>
         <p className="mx-auto mt-4 max-w-lg text-sm text-black/60 md:text-base">
-          Hear straight from the creators building with 8ist Hub.
+          Every brand has a unique voice. Explore a curated showcase of the influencer collaborations, content launches, and digital experiences we’ve crafted to bring our clients' stories to life.
         </p>
       </div>
 
