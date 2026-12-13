@@ -1,15 +1,25 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import {
   successBoardItems,
   successBoardStats,
 } from "@/data/successBoard";
 
 /**
- * Performant video tile:
- * - Plays muted & looped automatically while visible in viewport (IntersectionObserver)
- * - Unmutes & scales smoothly on hover/tap; re-mutes on mouse leave
+- Performant video tile:
+- - Plays muted & looped automatically while visible in viewport (IntersectionObserver)
+- - Desktop (>= 1024px): Unmutes & scales smoothly on hover/click
+- - Mobile (< 1024px): Opens the full-screen video player modal on tap
  */
-function VideoTile({ item, isVisible }) {
+function VideoTile({ item, isVisible, onMobileSelect }) {
   const videoRef = useRef(null);
 
   useEffect(() => {
@@ -25,6 +35,7 @@ function VideoTile({ item, isVisible }) {
   }, [isVisible]);
 
   const handleMouseEnter = () => {
+    if (window.innerWidth < 1024) return;
     const video = videoRef.current;
     if (!video) return;
     video.muted = false;
@@ -36,12 +47,18 @@ function VideoTile({ item, isVisible }) {
   };
 
   const handleMouseLeave = () => {
+    if (window.innerWidth < 1024) return;
     const video = videoRef.current;
     if (!video) return;
     video.muted = true;
   };
 
   const handleClick = () => {
+    if (window.innerWidth < 1024) {
+      onMobileSelect();
+      return;
+    }
+
     const video = videoRef.current;
     if (!video) return;
     video.muted = !video.muted;
@@ -62,7 +79,7 @@ function VideoTile({ item, isVisible }) {
         rounded-[18px] bg-[#1D1818]
         shadow-[0_18px_40px_rgba(0,0,0,0.55)]
         transition-all duration-300 ease-out
-        hover:z-30 hover:scale-[1.42] hover:shadow-[0_28px_60px_rgba(0,0,0,0.85)]
+        lg:hover:z-30 lg:hover:scale-[1.42] lg:hover:shadow-[0_28px_60px_rgba(0,0,0,0.85)]
         will-change-transform
       "
       style={{
@@ -81,6 +98,13 @@ function VideoTile({ item, isVisible }) {
         preload="metadata"
         className="h-full w-full object-cover"
       />
+
+      {/* Subtle play badge visible only on mobile/tablet so users know tapping opens the player */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15 lg:hidden">
+        <div className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-md">
+          <Play size={18} className="ml-0.5 fill-white" />
+        </div>
+      </div>
 
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
     </div>
@@ -151,12 +175,198 @@ function BoardStat({ stat }) {
   );
 }
 
+/**
+- Mobile Video Player Modal (opens only when tapping a video tile on < 1024px)
+ */
+function MobileBoardVideoPlayer({ videos, activeIndex, onClose, onChangeIndex }) {
+  const videoRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
+
+  const item = videos[activeIndex];
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") {
+        onChangeIndex((activeIndex + 1) % videos.length);
+      }
+      if (e.key === "ArrowLeft") {
+        onChangeIndex((activeIndex - 1 + videos.length) % videos.length);
+      }
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [activeIndex, videos.length, onClose, onChangeIndex]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.currentTime = 0;
+    video.muted = isMuted;
+    video
+      .play()
+      .then(() => setIsPlaying(true))
+      .catch(() => {
+        video.muted = true;
+        setIsMuted(true);
+        video.play().then(() => setIsPlaying(true)).catch(() => {});
+      });
+  }, [activeIndex]);
+
+  const togglePlay = () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (video.paused) {
+      video.play();
+      setIsPlaying(true);
+    } else {
+      video.pause();
+      setIsPlaying(false);
+    }
+  };
+
+  const toggleMute = () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = !video.muted;
+    setIsMuted(video.muted);
+  };
+
+  if (!item) return null;
+
+  const title = item.creator || item.title || item.name || "Campaign Highlight";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-md lg:hidden"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex max-h-[92dvh] w-full max-w-[380px] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#161111] text-white shadow-2xl"
+      >
+        {/* Close Button */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close player"
+          className="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-md transition active:scale-95"
+        >
+          <X size={18} />
+        </button>
+
+        {/* Full Video Stage (uncropped) */}
+        <div className="relative aspect-[9/16] w-full flex-1 overflow-hidden bg-black">
+          <video
+            ref={videoRef}
+            src={item.videoUrl}
+            playsInline
+            loop
+            onClick={togglePlay}
+            className="h-full w-full cursor-pointer object-contain"
+          />
+
+          {/* Top-left Play/Mute Controls */}
+          <div className="absolute left-3 top-3 z-20 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-label={isPlaying ? "Pause video" : "Play video"}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-md transition active:scale-95"
+            >
+              {isPlaying ? (
+                <Pause size={16} />
+              ) : (
+                <Play size={16} className="ml-0.5" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label={isMuted ? "Unmute video" : "Mute video"}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-md transition active:scale-95"
+            >
+              {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            </button>
+          </div>
+
+          {/* Prev / Next Overlay Arrows */}
+          {videos.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeIndex((activeIndex - 1 + videos.length) % videos.length)
+                }
+                aria-label="Previous video"
+                className="absolute left-2.5 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md transition active:scale-95"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeIndex((activeIndex + 1) % videos.length)}
+                aria-label="Next video"
+                className="absolute right-2.5 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md transition active:scale-95"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </>
+          )}
+
+          {/* Bottom Gradient & Creator Name Overlay */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+          <div className="pointer-events-none absolute bottom-3.5 left-4 right-4 z-10">
+            <h3 className="truncate text-lg font-bold tracking-tight text-white">
+              {title}
+            </h3>
+          </div>
+        </div>
+
+        {/* Minimal Footer: Count & Start Campaign CTA */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#161111] px-4 py-3">
+          <span className="text-xs font-medium text-white/60">
+            {activeIndex + 1} of {videos.length}
+          </span>
+          <a
+            href={item.ctaHref || "/contact"}
+            className="inline-flex items-center justify-center rounded-full bg-[#E63922] px-5 py-2 text-xs font-semibold text-white transition active:scale-95"
+          >
+            Start a Campaign
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SuccessBoard() {
   const sectionRef = useRef(null);
   const canvasRef = useRef(null);
   const isVisibleRef = useRef(true);
   const targetRef = useRef({ x: 0, y: 0 });
   const currentRef = useRef({ x: 0, y: 0 });
+  const [selectedVideoIndex, setSelectedVideoIndex] = useState(null);
+
+  const videoItems = useMemo(
+    () =>
+      successBoardItems.filter(
+        (item) => item.type === "creator" || item.type === "campaign"
+      ),
+    []
+  );
 
   useEffect(() => {
     let frameId;
@@ -186,8 +396,10 @@ export default function SuccessBoard() {
     const animate = () => {
       const canvas = canvasRef.current;
       if (canvas && isVisibleRef.current) {
-        currentRef.current.x += (targetRef.current.x - currentRef.current.x) * 0.07;
-        currentRef.current.y += (targetRef.current.y - currentRef.current.y) * 0.07;
+        currentRef.current.x +=
+          (targetRef.current.x - currentRef.current.x) * 0.07;
+        currentRef.current.y +=
+          (targetRef.current.y - currentRef.current.y) * 0.07;
 
         canvas.style.transform = `translate3d(${currentRef.current.x.toFixed(2)}px, ${currentRef.current.y.toFixed(2)}px, 0)`;
       }
@@ -226,12 +438,12 @@ export default function SuccessBoard() {
       onMouseLeave={handleMouseLeave}
       className="relative w-full overflow-x-auto lg:overflow-hidden bg-[#100B0B]"
     >
-      {/* Slightly oversized canvas (-3% inset) so 2-axis parallax never exposes black borders */}
+      {/* Increased mobile height (h-[1560px]) so bottom cards & badges never clip */}
       <div
         ref={canvasRef}
         className="
           relative
-          h-[1180px] sm:h-[1320px] lg:h-[1440px]
+          h-[1560px] lg:h-[1440px]
           min-w-[1280px] w-[106%] -ml-[3%]
           bg-[#100B0B]
           will-change-transform
@@ -259,7 +471,15 @@ export default function SuccessBoard() {
           }
 
           if (item.type === "creator" || item.type === "campaign") {
-            return <VideoTile key={item.id} item={item} isVisible />;
+            const videoIdx = videoItems.findIndex((v) => v.id === item.id);
+            return (
+              <VideoTile
+                key={item.id}
+                item={item}
+                isVisible
+                onMobileSelect={() => setSelectedVideoIndex(videoIdx)}
+              />
+            );
           }
 
           return null;
@@ -270,6 +490,16 @@ export default function SuccessBoard() {
           <BoardStat key={stat.id} stat={stat} />
         ))}
       </div>
+
+      {/* Mobile Video Player Modal */}
+      {selectedVideoIndex !== null && (
+        <MobileBoardVideoPlayer
+          videos={videoItems}
+          activeIndex={selectedVideoIndex}
+          onClose={() => setSelectedVideoIndex(null)}
+          onChangeIndex={setSelectedVideoIndex}
+        />
+      )}
     </section>
   );
 }

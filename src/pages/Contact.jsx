@@ -3,9 +3,9 @@ import { ArrowLeft, ArrowRight, Check, Sparkles } from "lucide-react";
 import emailjs from "@emailjs/browser";
 import GhostBuddy from "@/components/ui/GhostBuddy";
 
-const EMAILJS_SERVICE_ID = "YOUR_SERVICE_ID";
-const EMAILJS_TEMPLATE_ID = "YOUR_TEMPLATE_ID";
-const EMAILJS_PUBLIC_KEY = "YOUR_PUBLIC_KEY";
+const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
+const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
+const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 
 const serviceOptions = [
   "Celebrity Collaboration",
@@ -186,6 +186,11 @@ export default function Contact() {
       return;
     }
 
+    if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
+      setError("Email service is not configured. Check your .env variables.");
+      return;
+    }
+
     setError("");
     setIsSubmitting(true);
     try {
@@ -203,8 +208,9 @@ export default function Contact() {
         EMAILJS_PUBLIC_KEY
       );
       setStep(6);
-    } catch {
-      setError("Failed to send your request. Please try again.");
+    } catch (err) {
+      console.error("EmailJS Error:", err);
+      setError(err?.text || err?.message || "Failed to send your request. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -301,24 +307,24 @@ export default function Contact() {
             )}
 
             {step === 3 && (
-            <form
-              onSubmit={next(email.trim().length > 0, "Please enter your email.", 4)}
-              className={stepClass}
-            >
-              <StepHeading title="What's your email?" subtitle="Where should we send proposals and updates?" />
-              <TextField
-                id="lead-email"
-                label="Email Address"
-                type="text"
-                autoComplete="email"
-                placeholder="alex@brand.com"
-                value={email}
-                onChange={(e) => setField("email", e.target.value)}
-                error={error}
-              />
-              <SubmitButton>Continue</SubmitButton>
-              <BackButton onClick={() => goTo(2)} />
-            </form>
+              <form
+                onSubmit={next(email.trim().length > 0, "Please enter your email.", 4)}
+                className={stepClass}
+              >
+                <StepHeading title="What's your email?" subtitle="Where should we send proposals and updates?" />
+                <TextField
+                  id="lead-email"
+                  label="Email Address"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="alex@brand.com"
+                  value={email}
+                  onChange={(e) => setField("email", e.target.value)}
+                  error={error}
+                />
+                <SubmitButton>Continue</SubmitButton>
+                <BackButton onClick={() => goTo(2)} />
+              </form>
             )}
 
             {step === 4 && (
@@ -387,10 +393,11 @@ export default function Contact() {
                   <Check size={32} strokeWidth={2.75} />
                 </div>
                 <h2 className="mt-6 font-display text-3xl font-semibold text-white sm:text-4xl">
-                  Done! We'll message you shortly
+                  Thank You! {name}.
                 </h2>
                 <p className="mt-3 max-w-sm text-sm leading-7 text-neutral-400">
-                  Thanks, <span className="text-white">{name}</span>. We've received your{" "}
+                  <p>Our Team will Connect with you shortly.</p>
+                   We've received your{" "}
                   <span className="text-white">{userType.toLowerCase()}</span> inquiry for{" "}
                   <span className="text-white">{need}</span> and will reach out on{" "}
                   <span className="text-white">{countryCode} {digits}</span> or{" "}
