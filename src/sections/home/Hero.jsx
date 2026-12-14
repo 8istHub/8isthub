@@ -1,8 +1,8 @@
+
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   motion,
   useMotionValue,
-  useScroll,
   useSpring,
   useTransform,
 } from "motion/react";
@@ -42,6 +42,10 @@ const STORY_LINES = [
 ];
 
 const STORY_WORD_COUNT = STORY_LINES.flat().length;
+
+/* ------------------------------------------------------------------ */
+/* Video layout                                                        */
+/* ------------------------------------------------------------------ */
 
 function getVideoLayout(width, height) {
   const isMobile = width < 768;
@@ -89,7 +93,10 @@ function StoryWord({ progress, start, end, accent, children }) {
   const y = useTransform(progress, [start, end], [24, 0]);
   const scale = useTransform(progress, [start, end], [0.92, 1]);
   const blur = useTransform(progress, [start, end], [10, 0]);
-  const filter = useTransform(blur, (value) => `blur(${value}px)`);
+  const filter = useTransform(
+    blur,
+    (value) => `blur(${value}px)`
+  );
 
   return (
     <motion.span
@@ -112,31 +119,38 @@ export default function Hero({ config = heroConfig }) {
   const videoAreaRef = useRef(null);
   const videoRef = useRef(null);
 
-  // Default muted; tracks whether the user explicitly enabled audio
+  // Video audio state
   const [isMuted, setIsMuted] = useState(true);
   const userWantsSoundRef = useRef(false);
 
   const applyMuteState = (shouldMute) => {
     const videoEl = videoRef.current;
+
     if (videoEl) {
       videoEl.muted = shouldMute;
+
       if (!shouldMute && videoEl.paused) {
         videoEl.play().catch(() => {});
       }
     }
+
     setIsMuted(shouldMute);
   };
 
   const toggleMute = () => {
     const nextMuted = !isMuted;
+
     userWantsSoundRef.current = !nextMuted;
     applyMuteState(nextMuted);
   };
 
-  // Mute only when the entire Hero section has completely scrolled out of view;
-  // restore sound as soon as any part of the Hero section re-enters (if user unmuted it).
+  /* ---------------------------------------------------------------- */
+  /* Automatically mute when Hero leaves viewport                      */
+  /* ---------------------------------------------------------------- */
+
   useEffect(() => {
     const sectionEl = sectionRef.current;
+
     if (!sectionEl) return;
 
     const observer = new IntersectionObserver(
@@ -151,26 +165,49 @@ export default function Hero({ config = heroConfig }) {
     );
 
     observer.observe(sectionEl);
+
     return () => observer.disconnect();
   }, []);
 
-  // Also mute if the user switches browser tabs/windows while unmuted
+  /* ---------------------------------------------------------------- */
+  /* Mute video when browser tab is inactive                           */
+  /* ---------------------------------------------------------------- */
+
   useEffect(() => {
     const handleVisibility = () => {
       if (document.hidden) {
         applyMuteState(true);
-      } else if (userWantsSoundRef.current && sectionRef.current) {
+      } else if (
+        userWantsSoundRef.current &&
+        sectionRef.current
+      ) {
         const rect = sectionRef.current.getBoundingClientRect();
-        const isInViewport = rect.bottom > 0 && rect.top < window.innerHeight;
+
+        const isInViewport =
+          rect.bottom > 0 &&
+          rect.top < window.innerHeight;
+
         if (isInViewport) {
           applyMuteState(false);
         }
       }
     };
-    document.addEventListener("visibilitychange", handleVisibility);
+
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibility
+    );
+
     return () =>
-      document.removeEventListener("visibilitychange", handleVisibility);
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibility
+      );
   }, []);
+
+  /* ---------------------------------------------------------------- */
+  /* Measure video container                                           */
+  /* ---------------------------------------------------------------- */
 
   const { w, h } = useElementSize(videoAreaRef);
 
@@ -185,10 +222,67 @@ export default function Hero({ config = heroConfig }) {
     rects.set(layout);
   }, [layout, rects]);
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start start", "end end"],
-  });
+  /* ---------------------------------------------------------------- */
+  /* FIX: Reliable scroll progress calculation                         */
+  /* ---------------------------------------------------------------- */
+
+  const scrollYProgress = useMotionValue(0);
+
+  useLayoutEffect(() => {
+    const section = sectionRef.current;
+
+    if (!section) return;
+
+    const updateScrollProgress = () => {
+      const rect = section.getBoundingClientRect();
+
+      const totalScrollableDistance =
+        rect.height - window.innerHeight;
+
+      if (totalScrollableDistance <= 0) {
+        scrollYProgress.set(0);
+        return;
+      }
+
+      const currentProgress = clamp(
+        0,
+        -rect.top / totalScrollableDistance,
+        1
+      );
+
+      scrollYProgress.set(currentProgress);
+    };
+
+    // Initialize before the browser paints
+    updateScrollProgress();
+
+    window.addEventListener(
+      "scroll",
+      updateScrollProgress,
+      { passive: true }
+    );
+
+    window.addEventListener(
+      "resize",
+      updateScrollProgress
+    );
+
+    return () => {
+      window.removeEventListener(
+        "scroll",
+        updateScrollProgress
+      );
+
+      window.removeEventListener(
+        "resize",
+        updateScrollProgress
+      );
+    };
+  }, [scrollYProgress]);
+
+  /* ---------------------------------------------------------------- */
+  /* Smooth scroll animation                                           */
+  /* ---------------------------------------------------------------- */
 
   const smoothProgress = useSpring(scrollYProgress, {
     stiffness: 140,
@@ -196,11 +290,17 @@ export default function Hero({ config = heroConfig }) {
     mass: 0.4,
   });
 
-  const baseScrollVh = Math.max(1, config.scroll.heightVh - 100);
-  const totalScrollVh = baseScrollVh + STORY_EXTRA_VH;
+  const baseScrollVh = Math.max(
+    1,
+    config.scroll.heightVh - 100
+  );
+
+  const totalScrollVh =
+    baseScrollVh + STORY_EXTRA_VH;
 
   const growEnd =
-    (config.scroll.growEnd * baseScrollVh) / totalScrollVh;
+    (config.scroll.growEnd * baseScrollVh) /
+    totalScrollVh;
 
   const grow = useTransform(
     smoothProgress,
@@ -209,7 +309,14 @@ export default function Hero({ config = heroConfig }) {
     { clamp: true }
   );
 
-  const eased = useTransform(grow, easeInOutCubic);
+  const eased = useTransform(
+    grow,
+    easeInOutCubic
+  );
+
+  /* ---------------------------------------------------------------- */
+  /* Video position and size transformations                           */
+  /* ---------------------------------------------------------------- */
 
   const x = useTransform(
     [eased, rects],
@@ -235,7 +342,15 @@ export default function Hero({ config = heroConfig }) {
       lerp(rect.start.height, rect.end.height, progress)
   );
 
-  const radius = useTransform(eased, [0, 1], [14, 22]);
+  const radius = useTransform(
+    eased,
+    [0, 1],
+    [14, 22]
+  );
+
+  /* ---------------------------------------------------------------- */
+  /* Original hero content animation                                    */
+  /* ---------------------------------------------------------------- */
 
   const contentOpacity = useTransform(
     grow,
@@ -249,11 +364,23 @@ export default function Hero({ config = heroConfig }) {
     [0, -60]
   );
 
+  /* ---------------------------------------------------------------- */
+  /* Story text reveal animation                                        */
+  /* ---------------------------------------------------------------- */
+
   const storyStart = growEnd + 0.02;
-  const revealSpan = (1 - storyStart) * 0.8;
-  const wordStep = revealSpan / (STORY_WORD_COUNT + 0.6);
+
+  const revealSpan =
+    (1 - storyStart) * 0.8;
+
+  const wordStep =
+    revealSpan / (STORY_WORD_COUNT + 0.6);
 
   let wordIndex = 0;
+
+  /* ---------------------------------------------------------------- */
+  /* Render                                                             */
+  /* ---------------------------------------------------------------- */
 
   return (
     <section
@@ -261,12 +388,15 @@ export default function Hero({ config = heroConfig }) {
       id="hero"
       className="relative bg-[#090909] text-[#F5F2ED]"
       style={{
-        height: `${config.scroll.heightVh + STORY_EXTRA_VH}vh`,
+        height: `${
+          config.scroll.heightVh + STORY_EXTRA_VH
+        }vh`,
       }}
     >
       {/* Sticky viewport */}
       <div className="sticky top-0 h-svh w-full overflow-hidden">
-        {/* Interactive React Bits Side Rays */}
+
+        {/* Side Rays */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[1]"
@@ -306,8 +436,10 @@ export default function Hero({ config = heroConfig }) {
             lg:gap-16 lg:px-16
           "
         >
-          {/* LEFT / TOP: Tagline and buttons */}
+
+          {/* LEFT: Tagline and buttons */}
           <div className="relative flex items-center md:pr-4">
+
             {/* Original hero content */}
             <motion.div
               style={{
@@ -338,18 +470,26 @@ export default function Hero({ config = heroConfig }) {
                   leading-[1.02]
                   tracking-[-0.045em]
                   text-[#F5F2ED]
-                  md:max-w-[12ch] md:leading-[0.98] md:tracking-[-0.055em]
+                  md:max-w-[12ch] md:leading-[0.98]
+                  md:tracking-[-0.055em]
                 "
               >
                 {config.tagline}
               </h1>
 
               {/* CTA Buttons */}
-              <div className="relative z-30 mt-6 flex flex-wrap items-center gap-3 sm:mt-9 sm:gap-4">
+              <div
+                className="
+                  relative z-30 mt-6 flex flex-wrap
+                  items-center gap-3
+                  sm:mt-9 sm:gap-4
+                "
+              >
                 {config.buttons.map((button) => {
                   const isExploreButton = button.label
                     ?.toLowerCase()
                     .includes("explore");
+
                   const targetHref = isExploreButton
                     ? "/how-we-work"
                     : button.href;
@@ -362,7 +502,8 @@ export default function Hero({ config = heroConfig }) {
                         inline-flex items-center justify-center
                         gap-2.5 rounded-full
                         px-5 py-3 text-xs font-semibold
-                        transition-all duration-300 active:scale-[0.98]
+                        transition-all duration-300
+                        active:scale-[0.98]
                         sm:gap-3 sm:px-6 sm:py-3.5 sm:text-sm
                         ${
                           button.primary
@@ -390,7 +531,8 @@ export default function Hero({ config = heroConfig }) {
                 leading-[1.02]
                 tracking-[-0.045em]
                 text-[#F5F2ED]
-                md:leading-[0.98] md:tracking-[-0.055em]
+                md:leading-[0.98]
+                md:tracking-[-0.055em]
               "
             >
               {STORY_LINES.map((line, lineIndex) => (
@@ -399,7 +541,7 @@ export default function Hero({ config = heroConfig }) {
                   className="block"
                   aria-hidden="true"
                 >
-                  {line.map((word) => {
+                  {line.map((word, wordPosition) => {
                     const start =
                       storyStart + wordIndex * wordStep;
 
@@ -408,13 +550,14 @@ export default function Hero({ config = heroConfig }) {
                       start + wordStep * 1.6
                     );
 
-                    const isAccent = word === "Story." || word === "World";
+                    const isAccent =
+                      word === "Story." || word === "World";
 
                     wordIndex += 1;
 
                     return (
                       <StoryWord
-                        key={word}
+                        key={`${lineIndex}-${wordPosition}`}
                         progress={smoothProgress}
                         start={start}
                         end={end}
@@ -429,7 +572,7 @@ export default function Hero({ config = heroConfig }) {
             </h2>
           </div>
 
-          {/* RIGHT / BOTTOM: Scroll-driven video */}
+          {/* RIGHT: Scroll-driven video */}
           <div
             ref={videoAreaRef}
             className="
@@ -454,6 +597,7 @@ export default function Hero({ config = heroConfig }) {
                 will-change-transform
               "
             >
+              {/* Main video */}
               <video
                 ref={videoRef}
                 className="h-full w-full object-cover"
@@ -467,6 +611,7 @@ export default function Hero({ config = heroConfig }) {
                 aria-label={config.video.alt}
               />
 
+              {/* Video overlay */}
               <div
                 className="
                   pointer-events-none absolute inset-0
@@ -475,10 +620,13 @@ export default function Hero({ config = heroConfig }) {
                 "
               />
 
+              {/* Mute / Unmute button */}
               <button
                 type="button"
                 onClick={toggleMute}
-                aria-label={isMuted ? "Unmute video" : "Mute video"}
+                aria-label={
+                  isMuted ? "Unmute video" : "Mute video"
+                }
                 aria-pressed={!isMuted}
                 className="
                   absolute bottom-3.5 right-3.5 z-20
@@ -487,12 +635,19 @@ export default function Hero({ config = heroConfig }) {
                   bg-black/55 text-white/90 backdrop-blur-md
                   transition-all duration-200 active:scale-95
                   sm:bottom-5 sm:right-5
-                  hover:border-[#FF6B00] hover:bg-black/65 hover:text-[#FF6B00]
-                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00]
+                  hover:border-[#FF6B00]
+                  hover:bg-black/65
+                  hover:text-[#FF6B00]
+                  focus-visible:outline-none
+                  focus-visible:ring-2
+                  focus-visible:ring-[#FF6B00]
                 "
               >
                 {isMuted ? (
-                  <VolumeX size={16} className="text-[#FF6B00]" />
+                  <VolumeX
+                    size={16}
+                    className="text-[#FF6B00]"
+                  />
                 ) : (
                   <Volume2 size={16} />
                 )}
